@@ -1,3 +1,54 @@
+from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-# Create your models here.
+
+class User(AbstractUser):
+    email = models.EmailField(unique=True)
+    balance = models.IntegerField(default=1000)
+    is_moderator = models.BooleanField(default=False)
+    title = models.ForeignKey(
+        'shop.ShopItem',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='users_with_title',
+    )
+    frame = models.ForeignKey(
+        'shop.ShopItem',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='users_with_frame',
+    )
+    name_color = models.ForeignKey(
+        'shop.ShopItem',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='users_with_color',
+    )
+
+    def __str__(self):
+        return self.username
+
+
+class UserBan(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='bans',
+    )
+    banned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='issued_bans',
+    )
+    reason = models.TextField()
+    expires_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Ban: {self.user} (active={self.is_active})"
