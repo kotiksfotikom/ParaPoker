@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'game',
     'shop',
     'users',
+    'seasons'
 ]
 
 MIDDLEWARE = [
