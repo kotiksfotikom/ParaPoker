@@ -60,8 +60,8 @@ class Event(models.Model):
 class Bet(models.Model):
     class Status(models.TextChoices):
         ACTIVE = 'active', 'Активна'
-        WON = 'won', 'Виграла'
-        LOST = 'lost', 'Програла'
+        WON = 'won', 'Виграш'
+        LOST = 'lost', 'Програш'
         REFUNDED = 'refunded', 'Повернена'
 
     user = models.ForeignKey(
