@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'game',
     'shop',
     'users',
+    'seasons'
 ]
 
 MIDDLEWARE = [
@@ -165,3 +166,6 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5500",
     "http://127.0.0.1:5500",
 ]
+
+AUTH_USER_MODEL = 'users.User'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'  # тип даних для автоматичних id
