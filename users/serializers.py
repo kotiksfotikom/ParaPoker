@@ -82,18 +82,16 @@ class MeSerializer(serializers.ModelSerializer): # для перегляду в�
         )
         read_only_fields = fields
 
-    def _active_ban(self, obj):
-        return (
-            UserBan.objects.filter(user=obj, is_active=True)
-            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
-            .first()
-        )
+    def _get_ban_cached(self, obj):
+        if not hasattr(self, "_cached_ban"):
+            self._cached_ban = obj.get_active_ban()
+        return self._cached_ban
 
     def get_is_banned(self, obj):
-        return self._active_ban(obj) is not None
+        return self._get_ban_cached(obj) is not None
 
     def get_ban(self, obj):
-        ban = self._active_ban(obj)
+        ban = self._get_ban_cached(obj)
         if ban is None:
             return None
         return {"reason": ban.reason, "expires_at": ban.expires_at}
