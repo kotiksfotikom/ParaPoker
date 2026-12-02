@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Round, Event
+from game.models import Round, Event, Bet, Transaction
+from shop.models import UserInventory
 
 
 class EventSerializer(serializers.ModelSerializer):
@@ -96,3 +97,57 @@ class RoundStatusUpdateSerializer(serializers.ModelSerializer):
         if self.instance.status == Round.Status.OPEN and value != Round.Status.LOCKED:
             raise serializers.ValidationError("Відкритий раунд можна перевести лише в статус 'locked'.")
         return value
+
+
+class BetCreateSerializer(serializers.ModelSerializer):
+    bonus = serializers.PrimaryKeyRelatedField(
+        queryset=UserInventory.objects.select_related('item'),
+        required=False,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = Bet
+        fields = [
+            'id',
+            'user',
+            'event',
+            'prediction',
+            'bet_amount',
+            'bonus',
+            'payout',
+            'status',
+            'created_at',
+        ]
+        read_only_fields = ['id', 'user', 'event', 'payout', 'status', 'created_at']
+
+    def validate_bet_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Сума ставки має бути більшою за 0.")
+        return value
+
+
+class EventResolveSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(
+        choices=[
+            Event.Status.HAPPENED,
+            Event.Status.NOT_HAPPENED,
+            Event.Status.CANCELLED,
+        ]
+    )
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Transaction
+        fields = [
+            'id',
+            'amount',
+            'type',
+            'reference_id',
+            'description',
+            'created_at',
+        ]
+        read_only_fields = fields
+
+
