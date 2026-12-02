@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 
 class User(AbstractUser):
@@ -28,6 +29,13 @@ class User(AbstractUser):
         blank=True,
         related_name='users_with_color',
     )
+
+    def get_active_ban(self):
+        return (
+            self.bans.filter(is_active=True)
+            .filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now()))
+            .first()
+        )
 
     def __str__(self):
         return self.username
