@@ -1,0 +1,14 @@
+from django.urls import path
+from .views import (
+    RoundListCreateView,
+    RoundDetailByCodeView,
+    RoundStatusUpdateView,
+    RoundEventCreateView,
+)
+
+urlpatterns = [
+    path('rounds/', RoundListCreateView.as_view(), name='round-list-create'),
+    path('rounds/<int:pk>/status/', RoundStatusUpdateView.as_view(), name='round-status-update'),
+    path('rounds/<int:pk>/events/', RoundEventCreateView.as_view(), name='round-event-create'),
+    path('rounds/<str:invite_code>/', RoundDetailByCodeView.as_view(), name='round-detail-by-code'),
+]
