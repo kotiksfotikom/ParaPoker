@@ -6,7 +6,7 @@ from rest_framework.exceptions import ValidationError
 
 from seasons.models import Season
 from .models import Round
-from .permissions import IsRoundCreator
+from users.permissions import IsNotBanned, IsRoundCreator
 from .serializers import (
     RoundListCreateSerializer,
     RoundDetailSerializer,
@@ -24,9 +24,9 @@ def generate_invite_code(length=6):
 
 
 class RoundListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticated, IsNotBanned]
     queryset = Round.objects.select_related('creator', 'season').order_by('-created_at')
     serializer_class = RoundListCreateSerializer
-    permission_classes = [permissions.IsAuthenticated]
 
     def perform_create(self, serializer):
         active_season = Season.objects.filter(is_active=True).first()
@@ -55,8 +55,8 @@ class RoundStatusUpdateView(generics.UpdateAPIView):
 
 
 class RoundEventCreateView(generics.CreateAPIView):
+    permission_classes = [permissions.IsAuthenticated, IsNotBanned, IsRoundCreator]
     serializer_class = EventSerializer
-    permission_classes = [permissions.IsAuthenticated, IsRoundCreator]
 
     def get_round(self):
         round_obj = get_object_or_404(Round, pk=self.kwargs['pk'])
