@@ -1,3 +1,5 @@
+# цей файл запускається python bot/main.py окремим процесом, поки працює сервер
+
 import os
 
 import discord
