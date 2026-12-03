@@ -11,9 +11,9 @@ from rest_framework.views import APIView
 
 from seasons.models import Season
 from shop.models import UserInventory
-from .models import Round, Event, Bet, Transaction
+from game.models import Round, Event, Bet, Transaction
 from users.permissions import IsNotBanned, IsRoundCreator
-from .serializers import (
+from game.serializers import (
     RoundListCreateSerializer,
     RoundDetailSerializer,
     RoundStatusUpdateSerializer,
@@ -260,4 +260,3 @@ class UserTransactionListView(generics.ListAPIView):
 
     def get_queryset(self):
         return Transaction.objects.filter(user=self.request.user).order_by('-created_at')
-

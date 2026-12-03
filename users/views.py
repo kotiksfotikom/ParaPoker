@@ -1,5 +1,3 @@
-from django.shortcuts import render
-
 from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
@@ -7,8 +5,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .permissions import IsNotBanned
-from .serializers import MeSerializer, PublicProfileSerializer, RegisterSerializer, EquipSerializer
+from users.permissions import IsNotBanned
+from users.serializers import MeSerializer, PublicProfileSerializer, RegisterSerializer, EquipSerializer
 
 User = get_user_model()
 
@@ -21,7 +19,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 @extend_schema(tags=["users"], summary="Поточний користувач")
-class MeView(generics.RetrieveAPIView): # без перевірки на бан щоб забанений користувач бачив що він в бані
+class MeView(generics.RetrieveAPIView):   # без перевірки на бан щоб забанений користувач бачив що він в бані
 
     serializer_class = MeSerializer
     permission_classes = [IsAuthenticated]

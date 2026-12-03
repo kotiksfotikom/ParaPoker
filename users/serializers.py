@@ -2,14 +2,12 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, Q
-from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from game.models import Bet, Transaction
 from shop.models import ShopItem, UserInventory
 
-from .models import UserBan
 
 User = get_user_model()
 
@@ -67,7 +65,7 @@ class ShopItemSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "description", "category", "effect_code")
 
 
-class MeSerializer(serializers.ModelSerializer): # для перегляду власного профілю
+class MeSerializer(serializers.ModelSerializer):  # для перегляду власного профілю
     title = ShopItemSerializer(read_only=True)
     frame = ShopItemSerializer(read_only=True)
     name_color = ShopItemSerializer(read_only=True)
@@ -121,6 +119,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
             "losses": agg["losses"],
             "win_rate": round(agg["wins"] / resolved * 100, 1) if resolved else 0.0,
         }
+
 
 class EquipSerializer(serializers.Serializer):
     # надсилати id для екіпірування, id null для того, щоб зняти те що equipped

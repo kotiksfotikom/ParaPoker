@@ -6,7 +6,7 @@ from rest_framework.test import APITestCase
 
 from seasons.models import Season
 from shop.models import ShopItem, UserInventory
-from game.models import Round, Event, Bet, Transaction
+from game.models import Round, Event
 
 User = get_user_model()
 

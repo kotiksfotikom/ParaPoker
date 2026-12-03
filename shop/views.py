@@ -8,8 +8,8 @@ from rest_framework.views import APIView
 from game.models import Transaction
 from users.permissions import IsNotBanned
 
-from .models import ShopItem, UserInventory
-from .serializers import InventorySerializer, ShopItemSerializer
+from shop.models import ShopItem, UserInventory
+from shop.serializers import InventorySerializer, ShopItemSerializer
 
 
 class ItemListView(generics.ListAPIView):
