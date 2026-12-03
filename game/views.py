@@ -3,7 +3,7 @@ import string
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -32,6 +32,10 @@ def generate_invite_code(length=6):
             return code
 
 
+@extend_schema_view(
+    get=extend_schema(tags=["rounds"], summary="Список усіх раундів"),
+    post=extend_schema(tags=["rounds"], summary="Створити новий раунд (автор стає ведучим)"),
+)
 class RoundListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsNotBanned]
     queryset = Round.objects.select_related('creator', 'season').order_by('-created_at')
@@ -49,6 +53,7 @@ class RoundListCreateView(generics.ListCreateAPIView):
         )
 
 
+@extend_schema(tags=["rounds"], summary="Деталі раунду за invite-кодом зі списком подій та коефіцієнтами")
 class RoundDetailByCodeView(generics.RetrieveAPIView):
     queryset = Round.objects.select_related('creator', 'season').prefetch_related('events')
     serializer_class = RoundDetailSerializer
@@ -56,6 +61,7 @@ class RoundDetailByCodeView(generics.RetrieveAPIView):
     lookup_field = 'invite_code'
 
 
+@extend_schema(tags=["rounds"], summary="Змінити статус раунду (open -> locked, лише ведучий)")
 class RoundStatusUpdateView(generics.UpdateAPIView):
     queryset = Round.objects.all()
     serializer_class = RoundStatusUpdateSerializer
@@ -63,6 +69,7 @@ class RoundStatusUpdateView(generics.UpdateAPIView):
     http_method_names = ['patch']
 
 
+@extend_schema(tags=["events"], summary="Додати подію в раунд (лише ведучий)")
 class RoundEventCreateView(generics.CreateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsNotBanned, IsRoundCreator]
     serializer_class = EventSerializer
@@ -79,7 +86,12 @@ class RoundEventCreateView(generics.CreateAPIView):
         serializer.save(round=round_obj)
 
 
-@extend_schema(tags=["bets"], summary="Зробити ставку на подію")
+@extend_schema(
+    tags=["bets"],
+    summary="Зробити ставку на подію",
+    request=BetCreateSerializer,
+    responses={201: BetCreateSerializer},
+)
 class EventBetCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsNotBanned]
 
@@ -153,7 +165,12 @@ class EventBetCreateView(APIView):
         return Response(BetCreateSerializer(bet).data, status=status.HTTP_201_CREATED)
 
 
-@extend_schema(tags=["events"], summary="Завершити подію та розподілити виграші (лише ведучий)")
+@extend_schema(
+    tags=["events"],
+    summary="Завершити подію та розподілити виграші (лише ведучий)",
+    request=EventResolveSerializer,
+    responses={200: EventSerializer},
+)
 class EventResolveView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsNotBanned, IsRoundCreator]
 
