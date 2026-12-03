@@ -37,6 +37,12 @@ class PublicProfileView(generics.RetrieveAPIView):
     lookup_url_kwarg = "username"
 
 
+@extend_schema(
+    tags=["users"],
+    summary="Екіпірувати або зняти косметичні предмети профілю",
+    request=EquipSerializer,
+    responses={200: MeSerializer},
+)
 class EquipView(APIView):
     # PATCH /api/users/me/equip/ - equip або зняти косметику
 
