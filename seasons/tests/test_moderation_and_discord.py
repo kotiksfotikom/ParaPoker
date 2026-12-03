@@ -50,10 +50,11 @@ def auth_client(user):
 
 
 def make_event(creator, **extra):
+    today = timezone.localdate()
     season = Season.objects.create(
         title="Сезон 1",
-        start_date=timezone.now(),
-        end_date=timezone.now() + timedelta(days=90),
+        start_date=today,
+        end_date=today + timedelta(days=90),
         is_active=True,
     )
     round_ = Round.objects.create(
@@ -104,20 +105,20 @@ def test_moderator_revokes_ban_and_audit_log(moderator, player):
 
 
 def test_moderator_creates_season_and_closes_old_one(moderator):
+    today = timezone.localdate()
     old = Season.objects.create(
         title="Старий",
-        start_date=timezone.now() - timedelta(days=30),
-        end_date=timezone.now() + timedelta(days=60),
+        start_date=today - timedelta(days=30),
+        end_date=today + timedelta(days=60),
         is_active=True,
     )
-    old_end_date = old.end_date
 
     resp = auth_client(moderator).post(SEASONS_URL, {"title": "Новий"}, format="json")
 
     assert resp.status_code == 201
     old.refresh_from_db()
     assert old.is_active is False
-    assert old.end_date != old_end_date  # дату закінчення старого сезону змінено на "зараз"
+    assert old.end_date == today
     assert Season.objects.filter(is_active=True).count() == 1
     assert AuditLog.objects.filter(actor=moderator, action="create_season").exists()
 
@@ -157,6 +158,7 @@ def test_leaderboard_order_cosmetics_and_banned_excluded(moderator):
 
     assert resp.status_code == 200
     names = [entry["username"] for entry in resp.data]
+    # kotiksfotikom має найбільший баланс, але забанений, тому його немає в списку
     # kotiksfotikom має найбільший баланс, але забанений, тому його немає в списку
     # mod має стандартні 1000 жетонів, тому стоїть між kttrnn (1500) і kaiser (500)
     assert names == ["vlad", "kttrnn", "mod", "kaiser"]

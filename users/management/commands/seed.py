@@ -78,12 +78,13 @@ class Command(BaseCommand):
         self.make_user("player1", "player1234")
         self.make_user("player2", "player1234")
 
+        today = timezone.localdate()
         season = Season.objects.create(
-                title="Сезон 1",
-                start_date=timezone.now(),
-                end_date=timezone.now() + timedelta(days=90),
-                is_active=True,
-            )
+            title="Сезон 1",
+            start_date=today,
+            end_date=today + timedelta(days=90),
+            is_active=True,
+        )
 
         for item in SHOP_ITEMS:
             ShopItem.objects.get_or_create(

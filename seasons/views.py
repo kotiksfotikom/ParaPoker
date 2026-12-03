@@ -147,14 +147,14 @@ class SeasonCreateView(APIView):
     def post(self, request):
         serializer = SeasonCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        now = timezone.now()
+        today = timezone.localdate()
 
         with transaction.atomic():
-            Season.objects.filter(is_active=True).update(is_active=False, end_date=now)
+            Season.objects.filter(is_active=True).update(is_active=False, end_date=today)
             season = Season.objects.create(
                 title=serializer.validated_data["title"],
-                start_date=now,
-                end_date=now + timedelta(days=90),
+                start_date=today,
+                end_date=today + timedelta(days=90),
                 is_active=True,
             )
             AuditLog.objects.create(
