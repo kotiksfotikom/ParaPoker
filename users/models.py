@@ -29,6 +29,7 @@ class User(AbstractUser):
         blank=True,
         related_name='users_with_color',
     )
+    discord_id = models.CharField(max_length=32, unique=True, null=True, blank=True)
 
     def get_active_ban(self):
         return (

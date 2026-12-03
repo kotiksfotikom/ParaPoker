@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -8,6 +9,10 @@ SECRET_KEY = 'django-insecure-#rsnn#(7l#05hf#u5pvkdp76h$les*0#2+0cuq#8tskoyg632z
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
+
+DISCORD_BOT_SECRET = os.getenv("DISCORD_BOT_SECRET", "")
+DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")
+DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "")
 
 ALLOWED_HOSTS = []
 
@@ -115,9 +120,10 @@ MAILERS = {
 }
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
-    ),
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "users.authentication.BotAuthentication",
+    ],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 

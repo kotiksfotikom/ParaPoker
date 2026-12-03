@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 
+from game.services.discord_notify import notify_event_resolved
 from game.consumers import broadcast_round_event
 from seasons.models import Season
 from shop.models import UserInventory
@@ -285,6 +286,8 @@ class EventResolveView(APIView):
             "event_resolved",
             EventSerializer(event).data,
         )
+
+        notify_event_resolved(event)
 
         return Response(EventSerializer(event).data, status=status.HTTP_200_OK)
 
