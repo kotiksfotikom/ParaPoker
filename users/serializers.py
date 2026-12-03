@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from game.models import Bet, Transaction
-from shop.models import ShopItem
+from shop.models import ShopItem, UserInventory
 
 from .models import UserBan
 
@@ -121,3 +121,41 @@ class PublicProfileSerializer(serializers.ModelSerializer):
             "losses": agg["losses"],
             "win_rate": round(agg["wins"] / resolved * 100, 1) if resolved else 0.0,
         }
+
+class EquipSerializer(serializers.Serializer):
+    # надсилати id для екіпірування, id null для того, щоб зняти те що equipped
+
+    title_id = serializers.IntegerField(required=False, allow_null=True)
+    frame_id = serializers.IntegerField(required=False, allow_null=True)
+    name_color_id = serializers.IntegerField(required=False, allow_null=True)
+
+    # мапінг полів запиту на відповідні категорії предметів у ShopItem
+    FIELD_TO_CATEGORY = {
+        "title_id": "title",
+        "frame_id": "frame",
+        "name_color_id": "name_color",
+    }
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        items = {}
+
+        for field, category in self.FIELD_TO_CATEGORY.items():
+            if field not in attrs:
+                continue  # поле не передали (PATCH) - залишаємо слот без змін
+
+            item_id = attrs[field]
+            if item_id is None:
+                items[category] = None  # зняти предмет
+                continue
+
+            entry = UserInventory.objects.filter(user=user, item_id=item_id).select_related("item").first()
+            if entry is None:
+                raise serializers.ValidationError({field: "Ви не купили цей предмет."})
+            if entry.item.category != category:
+                raise serializers.ValidationError({field: f"Цей предмет не належить до категорії '{category}'."})
+
+            items[category] = entry.item
+
+        attrs["items"] = items
+        return attrs
