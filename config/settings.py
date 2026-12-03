@@ -133,5 +133,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
 ]
 
+SPECTACULAR_SETTINGS = {"TITLE": "ParaPoker API", "VERSION": "1.0.0"}
+
 AUTH_USER_MODEL = 'users.User'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'  # тип даних для автоматичних id
