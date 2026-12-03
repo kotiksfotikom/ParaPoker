@@ -2,6 +2,25 @@ import json
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from game.models import Round
+from typing import cast
+from asgiref.sync import async_to_sync
+from channels.layers import BaseChannelLayer, get_channel_layer
+
+
+def broadcast_round_event(invite_code: str, event_type: str, data: dict) -> None:
+    channel_layer = cast(BaseChannelLayer | None, get_channel_layer())
+    if channel_layer is None:
+        return
+    async_to_sync(channel_layer.group_send)(
+        f"round_{invite_code}",
+        {
+            "type": "round_update",
+            "payload": {
+                "event": event_type,
+                "data": data,
+            },
+        },
+    )
 
 
 class RoundConsumer(AsyncWebsocketConsumer):
