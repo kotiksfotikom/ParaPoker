@@ -1,6 +1,5 @@
 from django.urls import path
-
-from .views import BuyItemView, InventoryView, ItemListView
+from shop.views import BuyItemView, InventoryView, ItemListView
 
 urlpatterns = [
     path("items/", ItemListView.as_view(), name="shop-items"),

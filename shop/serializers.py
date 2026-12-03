@@ -1,6 +1,5 @@
 from rest_framework import serializers
-
-from .models import ShopItem, UserInventory
+from shop.models import ShopItem, UserInventory
 
 
 class ShopItemSerializer(serializers.ModelSerializer):

@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 from game.models import Transaction
 from shop.models import ShopItem, UserInventory
 
+
 User = get_user_model()
 pytestmark = pytest.mark.django_db
 
