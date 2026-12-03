@@ -1,5 +1,7 @@
 # заповнює тестовими даними, запуск python manage.py seed_data
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -76,10 +78,11 @@ class Command(BaseCommand):
         self.make_user("player1", "player1234")
         self.make_user("player2", "player1234")
 
-        season = Season.objects.filter(is_active=True).first()
-        if season is None:
-            season = Season.objects.create(
-                title="Сезон 1", start_date=timezone.now(), is_active=True
+        season = Season.objects.create(
+                title="Сезон 1",
+                start_date=timezone.now(),
+                end_date=timezone.now() + timedelta(days=90),
+                is_active=True,
             )
 
         for item in SHOP_ITEMS:

@@ -18,6 +18,9 @@ from seasons.serializers import (
     SeasonCreateSerializer, SeasonSerializer, ShopItemCreateSerializer,
 )
 
+from datetime import timedelta
+
+
 User = get_user_model()
 
 
@@ -151,6 +154,7 @@ class SeasonCreateView(APIView):
             season = Season.objects.create(
                 title=serializer.validated_data["title"],
                 start_date=now,
+                end_date=now + timedelta(days=90),
                 is_active=True,
             )
             AuditLog.objects.create(
