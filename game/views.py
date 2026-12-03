@@ -9,6 +9,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+
+from game.consumers import broadcast_round_event
 from seasons.models import Season
 from shop.models import UserInventory
 from game.models import Round, Event, Bet, Transaction
@@ -83,7 +85,12 @@ class RoundEventCreateView(generics.CreateAPIView):
         round_obj = self.get_round()
         if round_obj.status != Round.Status.OPEN:
             raise ValidationError({"detail": "Не можна додавати події у закритий або завершений раунд."})
-        serializer.save(round=round_obj)
+        event = serializer.save(round=round_obj)
+        broadcast_round_event(
+            round_obj.invite_code,
+            "event_created",
+            EventSerializer(event).data,
+        )
 
 
 @extend_schema(
@@ -160,6 +167,12 @@ class EventBetCreateView(APIView):
                 type=Transaction.Type.BET,
                 reference_id=bet.id,
                 description=f"Ставка на подію #{event.id}",
+            )
+
+            broadcast_round_event(
+                event.round.invite_code,
+                "bet_placed",
+                EventSerializer(event).data,
             )
 
         return Response(BetCreateSerializer(bet).data, status=status.HTTP_201_CREATED)
@@ -266,6 +279,12 @@ class EventResolveView(APIView):
             event.status = outcome
             event.resolved_at = timezone.now()
             event.save(update_fields=['status', 'resolved_at'])
+
+        broadcast_round_event(
+            event.round.invite_code,
+            "event_resolved",
+            EventSerializer(event).data,
+        )
 
         return Response(EventSerializer(event).data, status=status.HTTP_200_OK)
 
