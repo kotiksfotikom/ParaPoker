@@ -4,6 +4,8 @@ from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import serializers
 
 from game.models import Transaction
 from users.permissions import IsNotBanned
@@ -12,6 +14,19 @@ from shop.models import ShopItem, UserInventory
 from shop.serializers import InventorySerializer, ShopItemSerializer
 
 
+@extend_schema(
+    tags=["shop"],
+    summary="Список доступних товарів магазину",
+    parameters=[
+        OpenApiParameter(
+            name="category",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=False,
+            description="Фільтр за категорією товару (наприклад: title, frame, name_color, bonus)",
+        ),
+    ],
+)
 class ItemListView(generics.ListAPIView):
     # GET /api/shop/items/?category=frame - доступні товари з фільтром за категорією
 
@@ -26,6 +41,20 @@ class ItemListView(generics.ListAPIView):
         return queryset
 
 
+@extend_schema(
+    tags=["shop"],
+    summary="Купити товар за жетони",
+    request=None,
+    responses={
+        201: inline_serializer(
+            name="BuyItemResponse",
+            fields={
+                "inventory": InventorySerializer(),
+                "balance": serializers.IntegerField(),
+            },
+        ),
+    },
+)
 class BuyItemView(APIView):
     # POST /api/shop/items/{id}/buy/ - купівля товару за жетони
 
@@ -69,7 +98,11 @@ class BuyItemView(APIView):
         )
 
 
-class InventoryView(generics.ListAPIView): # куплені предмети без використаних
+@extend_schema(
+    tags=["shop"],
+    summary="Інвентар гравця (косметика та невикористані бонуси)",
+)
+class InventoryView(generics.ListAPIView):   # куплені предмети без використаних
 
     serializer_class = InventorySerializer
     permission_classes = [IsAuthenticated]
