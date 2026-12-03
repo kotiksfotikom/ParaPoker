@@ -1,8 +1,8 @@
 from rest_framework.permissions import BasePermission
 
 
-class IsNotBanned(BasePermission): # перевіряє акк на "незаблокованість", але на анонімів не перевіряє
-                                   # треба використовувати разом permission_classes = [IsAuthenticated, IsNotBanned]
+class IsNotBanned(BasePermission):   # перевіряє акк на "незаблокованість", але на анонімів не перевіряє
+                                     # треба використовувати разом permission_classes = [IsAuthenticated, IsNotBanned]
     message = "Ваш акаунт заблоковано."
 
     def has_permission(self, request, view):
@@ -19,7 +19,7 @@ class IsNotBanned(BasePermission): # перевіряє акк на "незаб�
         return False
 
 
-class IsModerator(BasePermission): # перевірка на модератора
+class IsModerator(BasePermission):   # перевірка на модератора
     message = "Потрібні права модератора."
 
     def has_permission(self, request, view):
@@ -27,7 +27,7 @@ class IsModerator(BasePermission): # перевірка на модератор�
         return bool(user and user.is_authenticated and user.is_moderator)
 
 
-class IsRoundCreator(BasePermission): # перевірка на створювача раунда для його керування
+class IsRoundCreator(BasePermission):   # перевірка на створювача раунда для його керування
     message = "Керувати раундом може лише його ведучий."
 
     def has_object_permission(self, request, view, obj):
