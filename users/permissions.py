@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework.permissions import BasePermission
 
 
@@ -32,3 +33,12 @@ class IsRoundCreator(BasePermission):   # перевірка на створюв
 
     def has_object_permission(self, request, view, obj):
         return obj.creator_id == request.user.id
+
+class IsBotSecret(BasePermission):
+    # Пускає лише запити з правильним X-Bot-Secret (для /discord/connect/)
+
+    message = "Невірний секрет бота."
+
+    def has_permission(self, request, view):
+        secret = request.headers.get("X-Bot-Secret")
+        return bool(settings.DISCORD_BOT_SECRET) and secret == settings.DISCORD_BOT_SECRET
