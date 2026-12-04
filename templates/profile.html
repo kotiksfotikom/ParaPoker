@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Профіль{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-3xl font-extrabold text-ultra">Мій профіль</h1>
+
+<div class="grid gap-6 md:grid-cols-3">
+  <section class="card md:col-span-2">
+    <div id="profile-card"></div>
+    <div id="stats" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
+  </section>
+
+  <section class="card">
+    <h2 class="mb-2 text-lg font-bold text-ultra">Discord-бот</h2>
+    <p class="mb-3 text-sm text-slate-600">Прив'яжіть акаунт, щоб робити ставки командами в Discord.</p>
+    <button id="discord-btn" class="btn btn-accent w-full">Прив'язати Discord</button>
+    <div id="discord-result" class="mt-3"></div>
+  </section>
+</div>
+
+<section class="card mt-6">
+  <h2 class="mb-3 text-xl font-bold text-ultra">Косметика</h2>
+  <div id="cosmetics" class="space-y-2"></div>
+</section>
+
+<section class="card mt-6">
+  <h2 class="mb-3 text-xl font-bold text-ultra">Бонуси (невикористані)</h2>
+  <div id="bonuses" class="space-y-2"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CATEGORY_NAMES = { title: 'Титул', frame: 'Рамка', name_color: 'Колір ніку' };
+
+  function renderProfileCard() {
+    const me = window.me;
+    document.getElementById('profile-card').innerHTML =
+      '<div class="text-2xl">' + renderUser(me) + '</div>' +
+      '<div class="mt-2 text-ultra">🪙 <b>' + esc(me.balance) + '</b> жетонів' +
+      (me.is_moderator ? ' · <span class="rounded-full bg-peri px-2 py-0.5 text-xs font-bold text-white">модератор</span>' : '') +
+      '</div>' +
+      '<div class="mt-1 text-sm text-slate-500">' + esc(me.email) + '</div>';
+  }
+
+  async function loadStats() {
+    const r = await api('/api/users/' + encodeURIComponent(window.me.username) + '/');
+    if (!r.ok) return;
+    const s = r.data.stats;
+    const cells = [
+      ['Ставок', s.total_bets],
+      ['Виграшів', s.wins],
+      ['Програшів', s.losses],
+      ['Вінрейт', s.win_rate + '%'],
+    ];
+    document.getElementById('stats').innerHTML = cells.map((c) =>
+      '<div class="rounded-xl bg-blush p-3 text-center">' +
+        '<div class="text-2xl font-extrabold text-ultra">' + esc(c[1]) + '</div>' +
+        '<div class="text-xs text-slate-600">' + esc(c[0]) + '</div></div>'
+    ).join('');
+  }
+
+  async function loadInventory() {
+    const r = await api('/api/shop/inventory/');
+    if (!r.ok) return;
+    const entries = Array.isArray(r.data) ? r.data : r.data.results || [];
+    const cosmetics = entries.filter((e) => e.item.category !== 'bonus');
+    const bonuses = entries.filter((e) => e.item.category === 'bonus' && !e.is_used);
+
+    document.getElementById('cosmetics').innerHTML = cosmetics.length === 0
+      ? '<p class="text-ultra/70">Ви ще нічого не купили. Загляньте в <a class="underline" href="/shop/">магазин</a>.</p>'
+      : cosmetics.map((e) => {
+          const equipped = window.me[e.item.category] && window.me[e.item.category].id === e.item.id;
+          return '<div class="flex items-center justify-between gap-3 rounded-xl bg-blush px-4 py-2">' +
+            '<div><span class="font-semibold text-ultra">' + esc(e.item.name) + '</span> ' +
+            '<span class="text-xs text-slate-500">' + esc(CATEGORY_NAMES[e.item.category] || e.item.category) + '</span></div>' +
+            '<button data-cat="' + esc(e.item.category) + '" data-id="' + esc(e.item.id) + '" data-equipped="' + equipped + '" ' +
+            'class="btn text-sm ' + (equipped ? 'btn-ghost' : 'btn-primary') + '">' +
+            (equipped ? 'Зняти' : 'Одягнути') + '</button></div>';
+        }).join('');
+
+    document.getElementById('bonuses').innerHTML = bonuses.length === 0
+      ? '<p class="text-ultra/70">Немає доступних бонусів.</p>'
+      : bonuses.map((e) =>
+          '<div class="rounded-xl bg-blush px-4 py-2"><span class="font-semibold text-ultra">' + esc(e.item.name) + '</span> ' +
+          '<span class="text-sm text-slate-600">' + esc(e.item.description) + '</span></div>'
+        ).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const me = await initPage();
+    if (!me) return;
+
+    renderProfileCard();
+    loadStats();
+    loadInventory();
+
+    document.getElementById('cosmetics').addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-cat]');
+      if (!button) return;
+      const body = {};
+      // "Зняти" надсилає null, "Одягнути" надсилає id предмета
+      body[button.dataset.cat + '_id'] = button.dataset.equipped === 'true' ? null : Number(button.dataset.id);
+      const r = await patch('/api/users/me/equip/', body);
+      if (r.ok) {
+        window.me = r.data;
+        fillHeader(r.data);
+        renderProfileCard();
+        loadInventory();
+      } else {
+        toast(errorText(r.data), 'error');
+      }
+    });
+
+    document.getElementById('discord-btn').addEventListener('click', async () => {
+      const r = await post('/api/users/me/discord-link/');
+      const box = document.getElementById('discord-result');
+      if (!r.ok) {
+        toast(errorText(r.data), 'error');
+        return;
+      }
+      box.innerHTML =
+        '<p class="text-sm text-slate-600">Введіть у Discord:</p>' +
+        '<div class="mt-1 rounded-xl bg-ultra px-3 py-2 text-center font-mono text-lg font-bold text-cream">/link ' + esc(r.data.code) + '</div>' +
+        '<p class="mt-1 text-xs text-slate-500">Код діє ' + Math.round(r.data.expires_in / 60) + ' хв.</p>';
+    });
+  });
+</script>
+{% endblock %}

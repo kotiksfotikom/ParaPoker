@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Магазин{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-3xl font-extrabold text-ultra">Магазин</h1>
+
+<div id="filters" class="mb-6 flex flex-wrap gap-2">
+  <button data-category="" class="btn btn-primary">Усе</button>
+  <button data-category="title" class="btn btn-ghost">Титули</button>
+  <button data-category="frame" class="btn btn-ghost">Рамки</button>
+  <button data-category="name_color" class="btn btn-ghost">Кольори ніку</button>
+  <button data-category="bonus" class="btn btn-ghost">Бонуси</button>
+</div>
+
+<div id="items" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CATEGORY_NAMES = { title: 'Титул', frame: 'Рамка', name_color: 'Колір ніку', bonus: 'Бонус' };
+
+  // Показує, як предмет виглядатиме на самому гравцеві
+  function previewFor(item) {
+    if (item.category === 'bonus') {
+      return '<span class="text-sm text-ultra/70">Одноразовий бонус для ставки</span>';
+    }
+    const fake = { username: window.me.username };
+    fake[item.category] = item;
+    return renderUser(fake);
+  }
+
+  async function loadItems(category) {
+    const box = document.getElementById('items');
+    const url = '/api/shop/items/' + (category ? '?category=' + encodeURIComponent(category) : '');
+    const r = await api(url);
+    if (!r.ok) {
+      box.innerHTML = '<p class="text-red-700">Не вдалося завантажити товари.</p>';
+      return;
+    }
+    const items = Array.isArray(r.data) ? r.data : r.data.results || [];
+    if (items.length === 0) {
+      box.innerHTML = '<p class="text-ultra/70">У цій категорії поки немає товарів.</p>';
+      return;
+    }
+    box.innerHTML = items.map((item) =>
+      '<div class="card flex flex-col gap-3">' +
+        '<div class="flex items-start justify-between gap-2">' +
+          '<h3 class="text-lg font-bold text-ultra">' + esc(item.name) + '</h3>' +
+          '<span class="rounded-full bg-peri/30 px-2 py-0.5 text-xs font-semibold text-ultra">' +
+            esc(CATEGORY_NAMES[item.category] || item.category) + '</span>' +
+        '</div>' +
+        '<p class="text-sm text-slate-600">' + esc(item.description) + '</p>' +
+        '<div>' + previewFor(item) + '</div>' +
+        '<div class="mt-auto flex items-center justify-between">' +
+          '<span class="text-lg font-extrabold text-ultra">🪙 ' + esc(item.price) + '</span>' +
+          '<button data-buy="' + esc(item.id) + '" class="btn btn-primary text-sm">Купити</button>' +
+        '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const me = await initPage();
+    if (!me) return;
+
+    document.getElementById('filters').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-category]');
+      if (!button) return;
+      document.querySelectorAll('#filters button').forEach((b) => {
+        b.className = 'btn ' + (b === button ? 'btn-primary' : 'btn-ghost');
+      });
+      loadItems(button.dataset.category);
+    });
+
+    document.getElementById('items').addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-buy]');
+      if (!button) return;
+      button.disabled = true;
+      const r = await post('/api/shop/items/' + button.dataset.buy + '/buy/');
+      button.disabled = false;
+      if (r.ok) {
+        toast('Куплено! Залишок: ' + r.data.balance + ' жетонів');
+        refreshMe();
+      } else {
+        toast(errorText(r.data), 'error');
+      }
+    });
+
+    loadItems('');
+  });
+</script>
+{% endblock %}

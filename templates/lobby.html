@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Лобі{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-3xl font-extrabold text-ultra">Лобі раундів</h1>
+
+<div class="grid gap-6 md:grid-cols-2">
+  <section class="card">
+    <h2 class="mb-3 text-xl font-bold text-ultra">Увійти за кодом</h2>
+    <form id="join-form" class="flex gap-2">
+      <input id="invite-code" class="input uppercase tracking-widest" maxlength="10"
+             placeholder="Код запрошення" required>
+      <button class="btn btn-primary">Перейти</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="mb-3 text-xl font-bold text-ultra">Створити раунд (Ведучий)</h2>
+    <form id="create-form" class="flex gap-2">
+      <input id="round-title" class="input" placeholder="Назва, напр. «Пара з матану»" required>
+      <button class="btn btn-accent">Створити</button>
+    </form>
+  </section>
+</div>
+
+<section class="mt-8">
+  <div class="mb-3 flex items-center justify-between">
+    <h2 class="text-xl font-bold text-ultra">Відкриті раунди</h2>
+    <button id="reload" class="btn btn-ghost text-sm">Оновити</button>
+  </div>
+  <div id="rounds" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadRounds() {
+    const box = document.getElementById('rounds');
+    const r = await api('/api/rounds/');
+    if (!r.ok) {
+      box.innerHTML = '<p class="text-red-700">Не вдалося завантажити раунди.</p>';
+      return;
+    }
+    // API може віддавати і просто список, і сторінки {results: [...]}
+    const all = Array.isArray(r.data) ? r.data : r.data.results || [];
+    const open = all.filter((round) => round.status === 'open');
+    if (open.length === 0) {
+      box.innerHTML = '<p class="text-ultra/70">Відкритих раундів поки немає.</p>';
+      return;
+    }
+    box.innerHTML = open.map((round) =>
+      '<a href="/rounds/' + encodeURIComponent(round.invite_code) + '/" class="card block transition hover:border-ultra">' +
+        '<div class="text-lg font-bold text-ultra">' + esc(round.title) + '</div>' +
+        '<div class="mt-2 inline-block rounded-full bg-cream px-3 py-1 text-sm font-bold tracking-widest text-ultra">' +
+          esc(round.invite_code) + '</div>' +
+      '</a>'
+    ).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const me = await initPage();
+    if (!me) return;
+
+    document.getElementById('join-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const code = document.getElementById('invite-code').value.trim().toUpperCase();
+      window.location.href = '/rounds/' + encodeURIComponent(code) + '/';
+    });
+
+    document.getElementById('create-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = document.getElementById('round-title').value;
+      const r = await post('/api/rounds/', { title: title });
+      if (!r.ok) {
+        toast(errorText(r.data), 'error');
+        return;
+      }
+      toast('Раунд створено!');
+      if (r.data && r.data.invite_code) {
+        window.location.href = '/rounds/' + encodeURIComponent(r.data.invite_code) + '/';
+      } else {
+        loadRounds();
+      }
+    });
+
+    document.getElementById('reload').addEventListener('click', loadRounds);
+    loadRounds();
+  });
+</script>
+{% endblock %}
