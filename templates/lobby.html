@@ -50,9 +50,10 @@
     }
     box.innerHTML = open.map((round) =>
       '<a href="/rounds/' + encodeURIComponent(round.invite_code) + '/" class="card block transition hover:border-ultra">' +
-        '<div class="text-lg font-bold text-ultra">' + esc(round.title) + '</div>' +
+        '<div class="text-lg font-bold text-ultra">' + esc(round.title || 'Без назви') + '</div>' +
         '<div class="mt-2 inline-block rounded-full bg-cream px-3 py-1 text-sm font-bold tracking-widest text-ultra">' +
           esc(round.invite_code) + '</div>' +
+        '<div class="mt-2 text-sm text-slate-600">Ведучий: ' + esc(round.creator_username) + '</div>' +
       '</a>'
     ).join('');
   }
