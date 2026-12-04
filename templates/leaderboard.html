@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Лідерборд{% endblock %}
+{% block auth %}optional{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+  <h1 class="text-3xl font-extrabold text-ultra">🏆 Лідерборд</h1>
+  <button id="reload" class="btn btn-ghost text-sm">Оновити</button>
+</div>
+
+<div class="card overflow-x-auto p-0">
+  <table class="w-full">
+    <thead class="bg-mint/50">
+      <tr>
+        <th class="th w-16">#</th>
+        <th class="th">Гравець</th>
+        <th class="th text-right">Жетони</th>
+      </tr>
+    </thead>
+    <tbody id="board"></tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const MEDALS = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+  async function loadBoard() {
+    const body = document.getElementById('board');
+    const r = await api('/api/seasons/leaderboard/');
+    if (!r.ok) {
+      body.innerHTML = '<tr><td class="td text-red-700" colspan="3">Не вдалося завантажити лідерборд.</td></tr>';
+      return;
+    }
+    if (r.data.length === 0) {
+      body.innerHTML = '<tr><td class="td text-ultra/70" colspan="3">Поки що нікого немає.</td></tr>';
+      return;
+    }
+    body.innerHTML = r.data.map((entry) =>
+      '<tr>' +
+        '<td class="td text-lg font-bold text-ultra">' + (MEDALS[entry.rank] || esc(entry.rank)) + '</td>' +
+        '<td class="td">' + renderUser(entry) + '</td>' +
+        '<td class="td text-right font-bold text-ultra">🪙 ' + esc(entry.balance) + '</td>' +
+      '</tr>'
+    ).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initPage();  // гість теж може дивитися лідерборд
+    document.getElementById('reload').addEventListener('click', loadBoard);
+    loadBoard();
+  });
+</script>
+{% endblock %}

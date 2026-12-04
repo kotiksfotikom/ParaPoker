@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Модерація{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-3xl font-extrabold text-ultra">Панель модератора</h1>
+
+<div class="grid gap-6 md:grid-cols-2">
+  <section class="card">
+    <h2 class="mb-3 text-xl font-bold text-ultra">Забанити гравця</h2>
+    <form id="ban-form" class="space-y-3">
+      <div>
+        <label class="label" for="ban-username">Нікнейм</label>
+        <input id="ban-username" class="input" required>
+      </div>
+      <div>
+        <label class="label" for="ban-reason">Причина</label>
+        <input id="ban-reason" class="input" required>
+      </div>
+      <div>
+        <label class="label" for="ban-expires">Діє до (порожньо = назавжди)</label>
+        <input id="ban-expires" type="datetime-local" class="input">
+      </div>
+      <button class="btn btn-primary w-full">Забанити</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="mb-3 text-xl font-bold text-ultra">Новий товар у магазині</h2>
+    <form id="item-form" class="space-y-3">
+      <input id="item-name" class="input" placeholder="Назва" required>
+      <input id="item-description" class="input" placeholder="Опис" required>
+      <select id="item-category" class="input">
+        <option value="title">Титул</option>
+        <option value="frame">Рамка</option>
+        <option value="name_color">Колір ніку</option>
+        <option value="bonus">Бонус</option>
+      </select>
+      <input id="item-effect" class="input" placeholder="effect_code, напр. gold_frame" required>
+      <input id="item-price" type="number" min="1" class="input" placeholder="Ціна" required>
+      <button class="btn btn-accent w-full">Додати товар</button>
+    </form>
+  </section>
+</div>
+
+<section class="card mt-6">
+  <h2 class="mb-2 text-xl font-bold text-ultra">Новий сезон</h2>
+  <p class="mb-3 text-sm text-slate-600">Поточний активний сезон буде завершено.</p>
+  <form id="season-form" class="flex gap-2">
+    <input id="season-title" class="input" placeholder="Назва сезону" required>
+    <button class="btn btn-primary whitespace-nowrap">Запустити сезон</button>
+  </form>
+</section>
+
+<section class="mt-6">
+  <div class="mb-3 flex items-center justify-between">
+    <h2 class="text-xl font-bold text-ultra">Журнал аудиту</h2>
+    <button id="reload-log" class="btn btn-ghost text-sm">Оновити</button>
+  </div>
+  <div class="card overflow-x-auto p-0">
+    <table class="w-full">
+      <thead class="bg-mint/50">
+        <tr><th class="th">Час</th><th class="th">Модератор</th><th class="th">Дія</th><th class="th">Деталі</th></tr>
+      </thead>
+      <tbody id="log"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadLog() {
+    const body = document.getElementById('log');
+    const r = await api('/api/moderation/audit-log/');
+    if (!r.ok) {
+      body.innerHTML = '<tr><td class="td text-red-700" colspan="4">Не вдалося завантажити журнал.</td></tr>';
+      return;
+    }
+    const rows = Array.isArray(r.data) ? r.data : r.data.results || [];
+    body.innerHTML = rows.length === 0
+      ? '<tr><td class="td text-ultra/70" colspan="4">Журнал порожній.</td></tr>'
+      : rows.map((row) =>
+          '<tr><td class="td whitespace-nowrap text-sm">' + esc(formatDate(row.created_at)) + '</td>' +
+          '<td class="td">' + esc(row.actor) + '</td>' +
+          '<td class="td font-mono text-sm">' + esc(row.action) + '</td>' +
+          '<td class="td text-sm">' + esc(row.details) + '</td></tr>'
+        ).join('');
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const me = await initPage();
+    if (!me) return;
+    if (!me.is_moderator) {
+      document.querySelector('main').innerHTML =
+        '<div class="card text-center"><h1 class="text-2xl font-bold text-ultra">Доступ заборонено</h1>' +
+        '<p class="mt-2">Ця сторінка лише для модераторів.</p></div>';
+      return;
+    }
+
+    document.getElementById('ban-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const username = document.getElementById('ban-username').value.trim();
+      // бекенд банить за id, тому спершу дізнаємося id за нікнеймом
+      const found = await api('/api/users/' + encodeURIComponent(username) + '/');
+      if (!found.ok) {
+        toast('Гравця «' + username + '» не знайдено.', 'error');
+        return;
+      }
+      const expires = document.getElementById('ban-expires').value;
+      const r = await post('/api/moderation/bans/', {
+        user_id: found.data.id,
+        reason: document.getElementById('ban-reason').value,
+        expires_at: expires ? new Date(expires).toISOString() : null,
+      });
+      if (r.ok) {
+        toast('Гравця ' + username + ' забанено.');
+        event.target.reset();
+        loadLog();
+      } else {
+        toast(errorText(r.data), 'error');
+      }
+    });
+
+    document.getElementById('item-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const r = await post('/api/moderation/shop-items/', {
+        name: document.getElementById('item-name').value,
+        description: document.getElementById('item-description').value,
+        category: document.getElementById('item-category').value,
+        effect_code: document.getElementById('item-effect').value,
+        price: Number(document.getElementById('item-price').value),
+      });
+      if (r.ok) {
+        toast('Товар додано.');
+        event.target.reset();
+        loadLog();
+      } else {
+        toast(errorText(r.data), 'error');
+      }
+    });
+
+    document.getElementById('season-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!window.confirm('Завершити поточний сезон і почати новий?')) return;
+      const r = await post('/api/moderation/seasons/', {
+        title: document.getElementById('season-title').value,
+      });
+      if (r.ok) {
+        toast('Новий сезон запущено.');
+        event.target.reset();
+        loadLog();
+      } else {
+        toast(errorText(r.data), 'error');
+      }
+    });
+
+    document.getElementById('reload-log').addEventListener('click', loadLog);
+    loadLog();
+  });
+</script>
+{% endblock %}

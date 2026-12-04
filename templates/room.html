@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Раунд {{ code }}{% endblock %}
+
+{% block content %}
+{# ЗАГЛУШКА: сторінку кімнати раунду робить Катерина, замініть цей файл її шаблоном #}
+<div class="card">
+  <h1 class="text-2xl font-extrabold text-ultra">Кімната раунду</h1>
+  <p class="mt-2">Код запрошення: <span class="rounded-full bg-cream px-3 py-1 font-bold tracking-widest text-ultra">{{ code }}</span></p>
+  <p class="mt-4 text-ultra/70">Тут буде сторінка кімнати з подіями та ставками.</p>
+  <a href="/" class="btn btn-ghost mt-4 inline-block">← До лобі</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', initPage);
+</script>
+{% endblock %}

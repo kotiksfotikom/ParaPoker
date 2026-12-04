@@ -1,4 +1,4 @@
-# заповнює тестовими даними, запуск python manage.py seed_data
+# заповнює тестовими даними, запуск python manage.py seed
 
 from datetime import timedelta
 
@@ -87,7 +87,7 @@ class Command(BaseCommand):
         )
 
         for item in SHOP_ITEMS:
-            ShopItem.objects.get_or_create(
+            ShopItem.objects.update_or_create(
                 name=item["name"],
                 defaults={
                     "description": item["description"],
