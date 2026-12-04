@@ -159,6 +159,7 @@ function fillGuestHeader() {
   if (box) {
     box.innerHTML = '<a href="/login/" class="btn btn-primary text-sm">Увійти</a>';
   }
+  document.querySelectorAll('[data-auth-only]').forEach((link) => link.classList.add('hidden'));
 }
 
 function highlightNav() {
