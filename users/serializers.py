@@ -103,7 +103,7 @@ class PublicProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("username", "date_joined", "title", "frame", "name_color", "stats")
+        fields = ("id", "username", "date_joined", "title", "frame", "name_color", "stats")
         read_only_fields = fields
 
     def get_stats(self, obj):
