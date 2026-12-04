@@ -3,6 +3,7 @@ from django.db import transaction
 from django.db.models import F, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema, extend_schema_view
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -24,6 +25,23 @@ from datetime import timedelta
 User = get_user_model()
 
 
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Seasons"],
+        summary="Таблиця лідерів (Топ-20)",
+        description="Повертає топ-20 активних гравців за балансом або за чистим виграшем у межах вказаного сезону.",
+        parameters=[
+            OpenApiParameter(
+                name="season_id",
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="ID сезону для фільтрації рейтингу за чистим виграшем.",
+            ),
+        ],
+        responses={200: LeaderboardUserSerializer(many=True)},
+    )
+)
 class LeaderboardView(APIView):
     # GET /api/seasons/leaderboard/ - топ-20 гравців без активного бану.
     # без параметрів сортує за балансом, з ?season_id=N - за чистим виграшем у сезоні.
@@ -73,6 +91,14 @@ class LeaderboardView(APIView):
         return Response(result)
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Moderation"],
+        summary="Забанити користувача",
+        request=BanCreateSerializer,
+        responses={201: BanSerializer},
+    )
+)
 class BanCreateView(APIView):
     # POST /api/moderation/bans/ - забанити користувача
 
@@ -100,6 +126,14 @@ class BanCreateView(APIView):
         return Response(BanSerializer(ban).data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema_view(
+    patch=extend_schema(
+        tags=["Moderation"],
+        summary="Зняти бан із користувача",
+        request=None,
+        responses={200: BanSerializer},
+    )
+)
 class BanRevokeView(APIView):
     # PATCH /api/moderation/bans/{id}/revoke/ - зняти бан
 
@@ -122,6 +156,12 @@ class BanRevokeView(APIView):
         return Response(BanSerializer(ban).data)
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Moderation"],
+        summary="Створити новий товар у магазині",
+    )
+)
 class ShopItemCreateView(generics.CreateAPIView):
     # POST /api/moderation/shop-items/ - створити товар
 
@@ -139,6 +179,14 @@ class ShopItemCreateView(generics.CreateAPIView):
         )
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Moderation"],
+        summary="Закрити поточний сезон і розпочати новий",
+        request=SeasonCreateSerializer,
+        responses={201: SeasonSerializer},
+    )
+)
 class SeasonCreateView(APIView):
     # POST /api/moderation/seasons/ - закрити поточний сезон і відкрити новий
 
@@ -167,6 +215,12 @@ class SeasonCreateView(APIView):
         return Response(SeasonSerializer(season).data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Moderation"],
+        summary="Журнал дій модераторів (останні 50 записів)",
+    )
+)
 class AuditLogView(generics.ListAPIView):
     # GET /api/moderation/audit-log/ - останні 50 дій модераторів
 
