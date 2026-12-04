@@ -2,17 +2,362 @@
 {% block title %}Раунд {{ code }}{% endblock %}
 
 {% block content %}
-{# ЗАГЛУШКА: сторінку кімнати раунду робить Катерина, замініть цей файл її шаблоном #}
-<div class="card">
-  <h1 class="text-2xl font-extrabold text-ultra">Кімната раунду</h1>
-  <p class="mt-2">Код запрошення: <span class="rounded-full bg-cream px-3 py-1 font-bold tracking-widest text-ultra">{{ code }}</span></p>
-  <p class="mt-4 text-ultra/70">Тут буде сторінка кімнати з подіями та ставками.</p>
+{{ code|json_script:"round-code-data" }}
+
+<div id="not-found" class="card hidden text-center">
+  <h1 class="text-2xl font-bold text-ultra">Раунд не знайдено</h1>
+  <p class="mt-2">Перевірте код запрошення.</p>
   <a href="/" class="btn btn-ghost mt-4 inline-block">← До лобі</a>
+</div>
+
+<div id="room" class="hidden">
+  <!-- Шапка раунду -->
+  <section class="card mb-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 id="round-title" class="text-3xl font-extrabold text-ultra"></h1>
+        <p class="mt-1 text-sm text-slate-600">Ведучий: <b id="round-creator"></b></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="round-code" class="rounded-full bg-cream px-3 py-1 font-bold tracking-widest text-ultra"></span>
+        <span id="round-status" class="rounded-full px-3 py-1 text-sm font-semibold"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Панель Ведучого (видна лише творцю раунду) -->
+  <section id="host-panel" class="card mb-6 hidden border-ultra">
+    <h2 class="mb-3 text-xl font-bold text-ultra">Панель Ведучого</h2>
+    <form id="event-form" class="mb-3 flex gap-2">
+      <input id="event-description" class="input" placeholder="Нова подія, напр. «Викладач запізниться на 5 хв»" required>
+      <button class="btn btn-accent whitespace-nowrap">Додати подію</button>
+    </form>
+    <div class="flex flex-wrap gap-2">
+      <button id="lock-btn" class="btn btn-primary hidden">🔒 Закрити прийом ставок</button>
+      <button id="finish-btn" class="btn btn-primary hidden">🏁 Завершити раунд</button>
+    </div>
+  </section>
+
+  <!-- Події -->
+  <section>
+    <div class="mb-3 flex items-center justify-between">
+      <h2 class="text-xl font-bold text-ultra">Події</h2>
+      <span class="text-xs text-slate-500">Банки оновлюються автоматично</span>
+    </div>
+    <div id="events" class="space-y-4"></div>
+  </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-  document.addEventListener('DOMContentLoaded', initPage);
+  const CODE = JSON.parse(document.getElementById('round-code-data').textContent);
+  let round = null;
+  let bonuses = [];       // невикористані бонуси гравця (записи інвентарю)
+  let lastSnapshot = '';  // щоб не перемальовувати сторінку без змін
+  let pollTimer = null;
+
+  const ROUND_STATUS = {
+    open: ['Ставки відкрито', 'bg-mint text-ultra'],
+    locked: ['Ставки закрито', 'bg-peri text-white'],
+    finished: ['Завершено', 'bg-slate-300 text-slate-700'],
+  };
+  const EVENT_STATUS = {
+    pending: 'Очікує результату',
+    happened: 'Сталося ✅',
+    not_happened: 'Не сталося ❌',
+    cancelled: 'Скасовано ↩️',
+  };
+
+  function isHost() {
+    return round && round.creator === window.me.id;
+  }
+
+  // ---------- Мої ставки ----------
+  // API не віддає список ставок гравця, тому пам'ятаємо їх у браузері.
+  // Якщо ставку зроблено деінде (наприклад, у Discord), дізнаємось із відповіді сервера.
+  function betKey(eventId) {
+    return 'bet:' + window.me.id + ':' + eventId;
+  }
+  function getMyBet(eventId) {
+    try {
+      return JSON.parse(localStorage.getItem(betKey(eventId)));
+    } catch (e) {
+      return null;
+    }
+  }
+  function saveMyBet(eventId, value) {
+    try {
+      localStorage.setItem(betKey(eventId), JSON.stringify(value));
+    } catch (e) {}
+  }
+
+  // ---------- Малювання ----------
+  function renderHeader() {
+    document.getElementById('round-title').textContent = round.title;
+    document.getElementById('round-creator').textContent = round.creator_username;
+    document.getElementById('round-code').textContent = round.invite_code;
+    const status = ROUND_STATUS[round.status] || [round.status, 'bg-slate-200'];
+    const badge = document.getElementById('round-status');
+    badge.textContent = status[0];
+    badge.className = 'rounded-full px-3 py-1 text-sm font-semibold ' + status[1];
+
+    document.getElementById('host-panel').classList.toggle('hidden', !isHost() || round.status === 'finished');
+    document.getElementById('event-form').classList.toggle('hidden', round.status !== 'open');
+    document.getElementById('lock-btn').classList.toggle('hidden', round.status !== 'open');
+    document.getElementById('finish-btn').classList.toggle('hidden', round.status !== 'locked');
+  }
+
+  function oddsText(value) {
+    return '×' + Number(value).toFixed(2);
+  }
+
+  function bonusOptions() {
+    return '<option value="">Без бонусу</option>' + bonuses.map((entry) =>
+      '<option value="' + esc(entry.id) + '">' + esc(entry.item.name) + '</option>'
+    ).join('');
+  }
+
+  function myResult(ev, mine) {
+    if (ev.status === 'cancelled') return ' · ставку повернено ↩️';
+    if (ev.status === 'happened' || ev.status === 'not_happened') {
+      const won = (ev.status === 'happened') === mine.prediction;
+      return won ? ' · ви вгадали 🎉' : ' · не вгадали ❌';
+    }
+    return '';
+  }
+
+  function betArea(ev) {
+    const mine = getMyBet(ev.id);
+    if (mine) {
+      if (mine.unknown) {
+        return '<p class="text-sm font-medium text-ultra">Ви вже зробили ставку на цю подію.</p>';
+      }
+      return '<p class="text-sm font-medium text-ultra">Ваша ставка: 🪙 ' + esc(mine.amount) +
+        ' на «' + (mine.prediction ? 'Сталося' : 'Не станеться') + '»' + esc(myResult(ev, mine)) + '</p>';
+    }
+    if (ev.status !== 'pending' || round.status === 'finished') return '';
+    if (round.status !== 'open') {
+      return '<p class="text-sm text-slate-500">Прийом ставок закрито.</p>';
+    }
+    const id = esc(ev.id);
+    return '<div class="flex flex-wrap items-end gap-2">' +
+      '<div class="w-36"><label class="label" for="amount-' + id + '">Ставка</label>' +
+        '<input id="amount-' + id + '" type="number" min="1" class="input" placeholder="100"></div>' +
+      '<div class="flex gap-1 pb-1">' +
+        '<button type="button" data-chip data-event="' + id + '" data-value="50" class="btn btn-ghost px-2 py-1 text-sm">50</button>' +
+        '<button type="button" data-chip data-event="' + id + '" data-value="100" class="btn btn-ghost px-2 py-1 text-sm">100</button>' +
+        '<button type="button" data-chip data-event="' + id + '" data-value="all" class="btn btn-ghost px-2 py-1 text-sm">Все</button>' +
+      '</div>' +
+      '<div class="min-w-[10rem] flex-1"><label class="label" for="bonus-' + id + '">Бонус</label>' +
+        '<select id="bonus-' + id + '" class="input">' + bonusOptions() + '</select></div>' +
+      '<button data-bet data-event="' + id + '" data-pred="true" class="btn btn-accent">✅ Сталося</button>' +
+      '<button data-bet data-event="' + id + '" data-pred="false" class="btn btn-primary">❌ Не станеться</button>' +
+    '</div>';
+  }
+
+  function hostArea(ev) {
+    if (!isHost() || ev.status !== 'pending' || round.status === 'finished') return '';
+    const id = esc(ev.id);
+    return '<div class="mt-3 flex flex-wrap items-center gap-2 border-t border-peri/30 pt-3">' +
+      '<span class="text-sm font-semibold text-ultra">Результат:</span>' +
+      '<button data-resolve data-event="' + id + '" data-outcome="happened" class="btn btn-accent text-sm">Сталося</button>' +
+      '<button data-resolve data-event="' + id + '" data-outcome="not_happened" class="btn btn-accent text-sm">Не сталося</button>' +
+      '<button data-resolve data-event="' + id + '" data-outcome="cancelled" class="btn btn-ghost text-sm">Скасувати (повернути ставки)</button>' +
+    '</div>';
+  }
+
+  function eventCard(ev) {
+    const total = ev.pool_happened + ev.pool_not_happened;
+    const percent = total ? Math.round((ev.pool_happened / total) * 100) : 50;
+    const bar = total
+      ? '<div class="flex h-3 overflow-hidden rounded-full bg-slate-200">' +
+          '<div class="bg-mint" style="width:' + percent + '%"></div>' +
+          '<div class="bg-peri" style="width:' + (100 - percent) + '%"></div></div>'
+      : '<div class="h-3 rounded-full bg-slate-200"></div>';
+    return '<div class="card">' +
+      '<div class="mb-3 flex flex-wrap items-start justify-between gap-2">' +
+        '<h3 class="text-lg font-bold text-ultra">' + esc(ev.description) + '</h3>' +
+        '<span class="rounded-full bg-blush px-3 py-1 text-sm font-semibold text-ultra">' +
+          esc(EVENT_STATUS[ev.status] || ev.status) + '</span>' +
+      '</div>' +
+      bar +
+      '<div class="mb-3 mt-2 flex flex-wrap justify-between gap-1 text-sm">' +
+        '<span>✅ Сталося: <b>🪙 ' + esc(ev.pool_happened) + '</b> (' + oddsText(ev.odds_happened) + ')</span>' +
+        '<span>❌ Не станеться: <b>🪙 ' + esc(ev.pool_not_happened) + '</b> (' + oddsText(ev.odds_not_happened) + ')</span>' +
+      '</div>' +
+      betArea(ev) +
+      hostArea(ev) +
+    '</div>';
+  }
+
+  function renderEvents() {
+    const snapshot = JSON.stringify([
+      round.status,
+      round.events,
+      bonuses.map((b) => b.id),
+      round.events.map((ev) => getMyBet(ev.id)),
+    ]);
+    if (snapshot === lastSnapshot) return;  // нічого не змінилося
+    lastSnapshot = snapshot;
+
+    // зберігаємо те, що гравець уже встиг ввести, поки сторінка оновлюється
+    const saved = {};
+    round.events.forEach((ev) => {
+      const amount = document.getElementById('amount-' + ev.id);
+      const bonus = document.getElementById('bonus-' + ev.id);
+      if (amount) saved[ev.id] = { amount: amount.value, bonus: bonus ? bonus.value : '' };
+    });
+    const activeId = document.activeElement ? document.activeElement.id : '';
+
+    const sorted = [...round.events].sort((a, b) =>
+      (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.id - a.id
+    );
+    document.getElementById('events').innerHTML = sorted.length === 0
+      ? '<p class="text-ultra/70">Ведучий ще не додав жодної події.</p>'
+      : sorted.map(eventCard).join('');
+
+    Object.keys(saved).forEach((id) => {
+      const amount = document.getElementById('amount-' + id);
+      const bonus = document.getElementById('bonus-' + id);
+      if (amount) amount.value = saved[id].amount;
+      if (bonus) bonus.value = saved[id].bonus;
+    });
+    if (activeId) {
+      const element = document.getElementById(activeId);
+      if (element) element.focus();
+    }
+  }
+
+  // ---------- Завантаження ----------
+  async function loadBonuses() {
+    const r = await api('/api/shop/inventory/');
+    if (!r.ok) return;
+    const entries = Array.isArray(r.data) ? r.data : r.data.results || [];
+    bonuses = entries.filter((e) => e.item.category === 'bonus' && !e.is_used);
+  }
+
+  async function loadRound() {
+    const r = await api('/api/rounds/' + encodeURIComponent(CODE) + '/');
+    if (r.status === 404) {
+      clearInterval(pollTimer);
+      document.getElementById('room').classList.add('hidden');
+      document.getElementById('not-found').classList.remove('hidden');
+      return;
+    }
+    if (!r.ok) return;
+    round = r.data;
+    document.getElementById('room').classList.remove('hidden');
+    renderHeader();
+    renderEvents();
+  }
+
+  // ---------- Дії ----------
+  async function placeBet(eventId, prediction) {
+    const amount = Number(document.getElementById('amount-' + eventId).value);
+    const bonus = document.getElementById('bonus-' + eventId).value;
+    if (!amount || amount <= 0) {
+      toast('Введіть суму ставки.', 'error');
+      return;
+    }
+    const r = await post('/api/events/' + eventId + '/bets/', {
+      prediction: prediction,
+      bet_amount: amount,
+      bonus: bonus ? Number(bonus) : null,
+    });
+    if (r.ok) {
+      saveMyBet(eventId, { prediction: prediction, amount: amount });
+      toast('Ставку прийнято!');
+      await loadBonuses();  // використаний бонус має зникнути зі списку
+      await loadRound();
+      refreshMe();          // оновити баланс у шапці
+    } else {
+      const text = errorText(r.data);
+      if (text.indexOf('вже зробили ставку') !== -1) {
+        saveMyBet(eventId, { unknown: true });  // ставку зроблено десь ще
+        renderEvents();
+      }
+      toast(text, 'error');
+    }
+  }
+
+  async function resolveEvent(eventId, outcome) {
+    const names = { happened: 'СТАЛОСЯ', not_happened: 'НЕ СТАЛОСЯ', cancelled: 'СКАСОВАНО (ставки повернуться)' };
+    if (!window.confirm('Підтвердити результат: ' + names[outcome] + '? Це не можна скасувати.')) return;
+    const r = await post('/api/events/' + eventId + '/resolve/', { outcome: outcome });
+    if (r.ok) {
+      toast(outcome === 'cancelled' ? 'Подію скасовано, ставки повернуто.' : 'Подію завершено, виграші нараховано.');
+      await loadRound();
+      refreshMe();
+    } else {
+      toast(errorText(r.data), 'error');
+    }
+  }
+
+  async function setRoundStatus(status) {
+    const r = await patch('/api/rounds/' + round.id + '/status/', { status: status });
+    if (r.ok) {
+      toast(status === 'locked' ? 'Прийом ставок закрито.' : 'Раунд завершено.');
+      await loadRound();
+    } else {
+      toast(errorText(r.data), 'error');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const me = await initPage();
+    if (!me) return;
+
+    document.getElementById('events').addEventListener('click', (event) => {
+      const betButton = event.target.closest('[data-bet]');
+      if (betButton) {
+        placeBet(betButton.dataset.event, betButton.dataset.pred === 'true');
+        return;
+      }
+      const chip = event.target.closest('[data-chip]');
+      if (chip) {
+        const input = document.getElementById('amount-' + chip.dataset.event);
+        if (input) input.value = chip.dataset.value === 'all' ? window.me.balance : chip.dataset.value;
+        return;
+      }
+      const resolveButton = event.target.closest('[data-resolve]');
+      if (resolveButton) {
+        resolveEvent(resolveButton.dataset.event, resolveButton.dataset.outcome);
+      }
+    });
+
+    document.getElementById('event-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const r = await post('/api/rounds/' + round.id + '/events/', {
+        description: document.getElementById('event-description').value,
+      });
+      if (r.ok) {
+        event.target.reset();
+        toast('Подію додано.');
+        loadRound();
+      } else {
+        toast(errorText(r.data), 'error');
+      }
+    });
+
+    document.getElementById('lock-btn').addEventListener('click', () => {
+      if (window.confirm('Закрити прийом ставок? Нові ставки приймати не буде.')) setRoundStatus('locked');
+    });
+    document.getElementById('finish-btn').addEventListener('click', () => {
+      const pending = round.events.filter((ev) => ev.status === 'pending').length;
+      const warning = pending > 0 ? ' Є ще подій без результату: ' + pending + '. Спершу завершіть їх.' : '';
+      if (window.confirm('Завершити раунд?' + warning)) setRoundStatus('finished');
+    });
+
+    await loadBonuses();
+    await loadRound();
+    pollTimer = setInterval(() => {
+      if (!document.hidden) loadRound();  // оновлюємо банки кожні 4 секунди
+    }, 4000);
+    // повернулися на вкладку: бонуси могли змінитися (купили в магазині)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) loadBonuses().then(loadRound);
+    });
+  });
 </script>
 {% endblock %}
